@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>anthonyjcandre.online</title>
-<meta name="claude:search" content="A plain, orderly personal blog and collection with two tabs at the top, Home and Posts. Home opens on an automatic slideshow of classical paintings, an etching, a sculpture and a film still, each cropped to the same frame under a soft translucent wash with a caption bar, which also has arrows; Posts lists dated journal entries with tags, and a private writer mode lets the owner sign in and write, edit and delete posts with a live preview. It looks like a classic early-2000s default online journal: small Verdana text, blue links, thin grey rules and squared-off tabs.">
+<meta name="claude:search" content="A plain, orderly personal blog and collection with two tabs at the top, Home and Posts. Home opens on an automatic slideshow of classical paintings, an etching, a sculpture and a film still, each cropped to the same frame under a soft translucent wash with a caption bar, which also has arrows; Posts lists dated journal entries with tags, photos, GIFs and videos, and a private writer mode lets the owner sign in and write, edit and delete posts with attachments and a live preview. It looks like a classic early-2000s default online journal: small Verdana text, blue links, thin grey rules and squared-off tabs.">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#16181b);--ink:light-dark(#000,#e4e4e4);--mut:light-dark(#555,#a2a2a2);--ln:light-dark(#0000cc,#8fb2ff);--vis:light-dark(#551a8b,#c39bf0);--rule:light-dark(#bbb,#3a3d42);--box:light-dark(#eeeeff,#22262e);--tab:light-dark(#f2f2f2,#1f2226);--stage:light-dark(#f4f4f4,#0f1012)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -100,6 +100,13 @@ form.ed .acts{grid-column:2;display:flex;gap:6px;flex-wrap:wrap}
 @media(max-width:600px){form.ed{grid-template-columns:minmax(0,1fr)}form.ed label{padding-top:0}form.ed .hint,form.ed .acts{grid-column:1}}
 .msg{font-size:13px;margin:8px 0 0}.msg:empty{display:none}
 .prevh{font-size:13px;color:var(--mut);margin:22px 0 4px;font-weight:bold}
+.media{margin:0 0 10px}.media img,.media video{display:block;max-width:100%;max-height:80vh;margin:0 0 10px;background:var(--stage)}
+.att{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-top:8px}.att:empty{display:none}
+.att figure{margin:0;border:1px solid var(--rule);padding:4px;font-size:12px}
+.att img,.att video{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:var(--stage)}
+.att .ab{display:flex;justify-content:space-between;gap:4px;margin-top:4px}
+.att button{font:inherit;font-size:12px;min-height:32px;padding:0 6px;border:1px solid var(--rule);background:var(--tab);color:var(--ink);cursor:pointer}
+form.ed input[type=file]{padding:6px;font-size:14px}
 </style>
 <section id="posts" hidden>
   <div id="pend"></div>
@@ -157,9 +164,9 @@ const today=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth(
 const nowT=()=>{const d=new Date(),h=d.getHours();return `${h%12||12}:${pad(d.getMinutes())}:${pad(d.getSeconds())} ${h<12?"am":"pm"}`};
 const slug=t=>{let s=t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,50)||"post",u=s,i=2;while(posts.some(p=>p.id===u))u=s+"-"+i++;return u};
 
-async function gh(c,method,body){
+async function req(c,path,method="GET",body){
   let r;
-  try{r=await fetch(`https://api.github.com/repos/${c.repo}/contents/${FILE}`+(method==="GET"?`?ref=${encodeURIComponent(c.branch)}`:""),{method,cache:"no-store",
+  try{r=await fetch(`https://api.github.com/repos/${c.repo}/${path}`,{method,cache:"no-store",
     headers:{Authorization:`Bearer ${c.token}`,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28",...(body?{"Content-Type":"application/json"}:{})},body:body?JSON.stringify(body):undefined})}
   catch(e){throw new Error("Couldn't reach GitHub. Check your connection. (Inside the Claude preview this never works; use your live site.)")}
   const j=await r.json().catch(()=>({}));
@@ -169,13 +176,40 @@ async function gh(c,method,body){
     :r.status===409||r.status===422?"conflict":(j.message||"GitHub error "+r.status));
   return j;
 }
-const ghLoad=async c=>{const j=await gh(c,"GET");return{sha:j.sha,list:JSON.parse(b64d(j.content))}};
-async function commit(change,msg){
+const ghLoad=async c=>{const j=await req(c,`contents/${FILE}?ref=${encodeURIComponent(c.branch)}`);return{sha:j.sha,list:JSON.parse(b64d(j.content))}};
+const mediaOf=l=>l.flatMap(p=>(p.media||[]).map(m=>m.src));
+// one commit holding any new media files plus the updated posts.json; media no post uses any more is removed
+async function commit(change,msg,files=[],step=()=>{}){
+  const blobs=[];
+  for(const[i,f]of files.entries()){step(`Uploading ${files.length>1?`file ${i+1} of ${files.length}`:"file"}…`);const b=await req(cfg,"git/blobs","POST",{content:f.b64,encoding:"base64"});blobs.push({path:f.path,mode:"100644",type:"blob",sha:b.sha})}
+  step("Publishing…");
+  const br=encodeURIComponent(cfg.branch);
   for(let t=0;;t++){
-    const{sha,list}=await ghLoad(cfg),next=sortP(change(list));
-    try{await gh(cfg,"PUT",{message:msg,content:b64e(ser(next)),sha,branch:cfg.branch});return next}
-    catch(e){if(e.message!=="conflict")throw e;if(t)throw new Error("The file changed while saving. Try again.")}
+    const head=(await req(cfg,`git/ref/heads/${br}`)).object.sha,base=(await req(cfg,`git/commits/${head}`)).tree.sha;
+    const list=JSON.parse(b64d((await req(cfg,`contents/${FILE}?ref=${head}`)).content)),next=sortP(change(list));
+    const used=new Set(mediaOf(next)),gone=[...new Set(mediaOf(list))].filter(s=>!used.has(s)&&s.startsWith("media/"));
+    const pj=await req(cfg,"git/blobs","POST",{content:b64e(ser(next)),encoding:"base64"});
+    const tree=await req(cfg,"git/trees","POST",{base_tree:base,tree:[...blobs,{path:FILE,mode:"100644",type:"blob",sha:pj.sha},...gone.map(p=>({path:p,mode:"100644",type:"blob",sha:null}))]});
+    const nc=await req(cfg,"git/commits","POST",{message:msg,tree:tree.sha,parents:[head]});
+    try{await req(cfg,`git/refs/heads/${br}`,"PATCH",{sha:nc.sha,force:false});return next}
+    catch(e){if(e.message!=="conflict")throw e;if(t>1)throw new Error("The site changed while saving. Try again.")}
   }
+}
+const MAXV=50e6,MAXI=25e6;
+async function prep(a){
+  let f=a.file,ext=(f.name.split(".").pop()||"").toLowerCase();
+  if(a.type==="image"&&!/gif|svg/.test(f.type)){
+    let bmp;try{bmp=await createImageBitmap(f)}catch(e){throw new Error(`"${a.name}" couldn't be read. If it's an iPhone HEIC photo, save or share it as JPEG first.`)}
+    const s=Math.min(1,2000/Math.max(bmp.width,bmp.height));
+    if(s<1||f.size>1.5e6||!/jpe?g|png|webp/.test(f.type)){
+      const cv=document.createElement("canvas");cv.width=Math.round(bmp.width*s);cv.height=Math.round(bmp.height*s);
+      const g=cv.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,cv.width,cv.height);g.drawImage(bmp,0,0,cv.width,cv.height);
+      f=await new Promise(r=>cv.toBlob(r,"image/jpeg",.86));ext="jpg";
+    }
+  }
+  if(!/^[a-z0-9]{2,5}$/.test(ext))ext=a.type==="video"?"mp4":"jpg";
+  const b64=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(",")[1]);r.onerror=()=>rej(new Error(`"${a.name}" couldn't be read.`));r.readAsDataURL(f)});
+  return{ext,b64};
 }
 async function load(){
   loaded=false;loadErr="";
@@ -194,6 +228,7 @@ function entry(p,full){
   <span class="time">${esc(p.time)}</span>
   <h2><a href="#post-${esc(p.id)}">${esc(p.title)}</a></h2>
   <div class="body">${p.body.map(x=>`<p>${esc(x).replace(/\n/g,"<br>")}</p>`).join("")}</div>
+  ${p.media&&p.media.length?`<div class="media">${p.media.map(m=>m.type==="video"?`<video src="${esc(m.src)}" controls playsinline preload="metadata"></video>`:`<img src="${esc(m.src)}" alt="" loading="lazy">`).join("")}</div>`:""}
   <div class="meta">${p.mood?`<b>Current mood:</b> ${esc(p.mood)}<br>`:""}${p.music?`<b>Current music:</b> ${esc(p.music)}<br>`:""}<b>Tags:</b> ${p.tags.length?tagLinks(p.tags):"none"}</div>
   ${full?"":`<div class="foot">(<a href="#post-${esc(p.id)}">Link</a>)</div>`}
   ${owner&&p.id?`<div class="own">${p.sample?"Sample post · ":""}<button data-edit="${esc(p.id)}">Edit</button> · <button data-del="${esc(p.id)}">Delete</button></div>`:""}
@@ -235,6 +270,8 @@ function editor(p){
     <label for="f-date">Date and time</label><div class="two"><input id="f-date" type="date"><input id="f-time" placeholder="e.g. 4:12:07 pm" autocomplete="off"></div>
     <label for="f-body">Post</label><textarea id="f-body"></textarea>
     <div class="hint">Leave a blank line between paragraphs.</div>
+    <label for="f-media">Photos and videos</label><div><input id="f-media" type="file" multiple accept="image/*,video/*,.gif"><div id="att" class="att"></div></div>
+    <div class="hint">Photos, GIFs and videos, shown under the text in this order. Large photos are resized; videos up to 50 MB each.</div>
     <label for="f-mood">Mood</label><input id="f-mood" placeholder="optional" autocomplete="off">
     <label for="f-music">Music</label><input id="f-music" placeholder="optional" autocomplete="off">
     <label for="f-tags">Tags</label><input id="f-tags" placeholder="optional, separated by commas" autocomplete="off">
@@ -256,15 +293,39 @@ function openEditor(id,draft){
   if(p)fillForm({...p,tags:p.tags.join(", "),body:p.body.join("\n\n")});
   else{let d=null;try{d=JSON.parse(store.get(DRAFT))}catch(e){}fillForm(d||{date:today(),time:nowT()})}
   if(draft)fillForm(draft);
-  const upd=()=>{const d=readForm();$("#pv").innerHTML=d.title||d.body?entry({...toPost(d,""),title:d.title||"Untitled",date:d.date||today()},true):"<p style='color:var(--mut)'>Start writing to see the post here.</p>";if(!editing)store.set(DRAFT,JSON.stringify(d))};
-  $("#ed").addEventListener("input",upd);upd();
+  let att=p&&p.media?p.media.map(m=>({...m,url:m.src,name:m.src.split("/").pop()})):[];
+  const media=()=>att.map(a=>({src:a.url,type:a.type}));
+  const upd=()=>{const d=readForm();$("#pv").innerHTML=d.title||d.body||att.length?entry({...toPost(d,""),title:d.title||"Untitled",date:d.date||today(),media:media()},true):"<p style='color:var(--mut)'>Start writing to see the post here.</p>";if(!editing)store.set(DRAFT,JSON.stringify(d))};
+  const drawAtt=()=>{$("#att").innerHTML=att.map((a,i)=>`<figure>${a.type==="video"?`<video src="${esc(a.url)}" muted playsinline preload="metadata"></video>`:`<img src="${esc(a.url)}" alt="">`}<div class="ab"><button type="button" data-up="${i}" aria-label="Move earlier"${i?"":" disabled"}>↑</button><button type="button" data-rm="${i}">Remove</button></div></figure>`).join("");upd()};
+  $("#att").addEventListener("click",e=>{const u=e.target.dataset.up,r=e.target.dataset.rm;
+    if(u!=null){const i=+u;[att[i-1],att[i]]=[att[i],att[i-1]];drawAtt()}
+    if(r!=null){const[a]=att.splice(+r,1);if(a.file)URL.revokeObjectURL(a.url);drawAtt()}});
+  $("#f-media").addEventListener("change",e=>{
+    const bad=[];
+    for(const f of e.target.files){
+      const v=f.type.startsWith("video/"),im=f.type.startsWith("image/")||/\.(gif|heic|heif)$/i.test(f.name);
+      if(!v&&!im){bad.push(`"${f.name}" isn't a photo or video`);continue}
+      if(f.size>(v?MAXV:MAXI)){bad.push(`"${f.name}" is too large (${(f.size/1e6).toFixed(0)} MB; limit ${v?50:25} MB)`);continue}
+      att.push({file:f,url:URL.createObjectURL(f),type:v?"video":"image",name:f.name});
+    }
+    e.target.value="";$("#emsg").textContent=bad.join(". ");drawAtt();
+  });
+  $("#ed").addEventListener("input",e=>{if(e.target.id!=="f-media")upd()});drawAtt();
   $("#ed").addEventListener("submit",async e=>{
     e.preventDefault();if(busy)return;const d=readForm();
-    if(!d.title.trim()||!d.body.trim()||!d.date){$("#emsg").textContent="A title, a date and some text are needed.";return}
+    if(!d.title.trim()||!d.date||!(d.body.trim()||att.length)){$("#emsg").textContent="A title, a date, and some text or a photo or video are needed.";return}
     const ed=editing,np=toPost(d,ed||slug(d.title));
-    busy=true;$("#pub").disabled=true;$("#emsg").textContent="Publishing…";
+    busy=true;$("#pub").disabled=true;const say=t=>{$("#emsg").textContent=t};say("Preparing…");
     try{
-      posts=await commit(l=>ed?l.map(x=>x.id===ed?np:x):[np,...l.filter(x=>x.id!==np.id)],(ed?"Edit post: ":"New post: ")+np.title);
+      const files=[],m=[];
+      for(const a of att){
+        if(!a.file){m.push({src:a.src,type:a.type});continue}
+        say(`Preparing ${a.name}…`);const{ext,b64}=await prep(a);
+        const path=`media/${np.date}-${np.id}-${Math.random().toString(36).slice(2,7)}.${ext}`;
+        files.push({path,b64});m.push({src:path,type:a.type});
+      }
+      if(m.length)np.media=m;
+      posts=await commit(l=>ed?l.map(x=>x.id===ed?np:x):[np,...l.filter(x=>x.id!==np.id)],(ed?"Edit post: ":"New post: ")+np.title,files,say);
       if(!ed)store.set(DRAFT,null);
       flash=`${ed?"Changes published":"Published"}. It will be live on anthonyjcandre.online in about a minute.`;
       busy=false;location.hash="post-"+np.id;
