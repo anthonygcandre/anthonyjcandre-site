@@ -112,7 +112,7 @@ form.ed .acts{grid-column:2;display:flex;gap:6px;flex-wrap:wrap}
 #lb .x{grid-column:3;grid-row:1}#lb .pv{grid-column:1;grid-row:2}#lb .nx{grid-column:3;grid-row:2}
 #lb .ct{grid-column:2;grid-row:3;color:#ccc;font-size:13px}
 .prof{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:start;border:1px solid var(--rule);padding:14px}
-.prof .av{width:150px;max-width:35vw;aspect-ratio:1;object-fit:cover;border:1px solid var(--rule);display:block;cursor:zoom-in}
+.prof .av{width:150px;max-width:35vw;aspect-ratio:1;object-fit:cover;border:1px solid var(--rule);display:block}
 .prof .noav{width:150px;max-width:35vw;aspect-ratio:1;border:1px dashed var(--rule);display:grid;place-items:center;color:var(--mut);font-size:12px}
 .prof table{border-collapse:collapse;font-size:13px;width:100%}.prof th{text-align:start;padding:4px 12px 4px 0;vertical-align:top;white-space:nowrap;width:1%}.prof td{padding:4px 0}
 .bio{border:1px solid var(--rule);border-top:0;padding:12px 14px}.bio h3{font-size:13px;margin:0 0 8px}.bio p{margin:0 0 10px}
@@ -399,7 +399,6 @@ addEventListener("keydown",e=>{if(lb.hidden)return;if(e.key==="Escape")lbClose()
 main.addEventListener("click",e=>{
   const im=e.target.closest(".media img");
   if(im){const all=[...im.parentNode.querySelectorAll("img")];lbOpen(all.map(x=>x.getAttribute("src")),all.indexOf(im),im);return}
-  if(e.target.classList.contains("av"))lbOpen([e.target.getAttribute("src")],0,e.target);
 });
 
 // search and archive
