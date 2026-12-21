@@ -309,7 +309,8 @@ function editor(p){
   <h2 style="font-size:16px;margin:0 0 10px">${p?"Edit post":"New post"}</h2>
   <form class="ed" id="ed" novalidate>
     <label for="f-title">Title</label><input id="f-title" autocomplete="off">
-    <label for="f-date">Date and time</label><div class="two"><input id="f-date" type="date"><input id="f-time" placeholder="e.g. 4:12:07 pm" autocomplete="off"></div>
+    <label for="f-date">Date and time</label><div class="two"><input id="f-date" type="date"><input id="f-time" placeholder="${p?"e.g. 4:12:07 pm":"set when you publish"}" autocomplete="off"></div>
+    ${p?"":`<div class="hint">Stamped with the exact date and time you click Publish. Type a time or pick a date only to backdate.</div>`}
     <label for="f-body">Post</label><textarea id="f-body"></textarea>
     <div class="hint">Leave a blank line between paragraphs.</div>
     <label for="f-media">Photos and videos</label><div><input id="f-media" type="file" multiple accept="image/*,video/*,.gif"><div id="att" class="att"></div></div>
@@ -333,11 +334,16 @@ function openEditor(id,draft){
   if(id&&!p){main.innerHTML="<p>Entry not found. <a href='#posts'>Back to posts</a></p>";return}
   editing=p?p.id:null;main.innerHTML=editor(p);
   if(p)fillForm({...p,tags:p.tags.join(", "),body:p.body.join("\n\n")});
-  else{let d=null;try{d=JSON.parse(store.get(DRAFT))}catch(e){}fillForm(d||{date:today(),time:nowT()})}
-  if(draft)fillForm(draft);
+  // new posts: date and time are stamped at publish unless typed in by hand
+  const custom={date:false,time:false};
+  if(!p){let d=null;try{d=JSON.parse(store.get(DRAFT))}catch(e){}d={...(d||{}),...(draft||{})};
+    custom.date=!!d.cd;custom.time=!!d.ct;fillForm({...d,date:custom.date?d.date:today(),time:custom.time?d.time:""})}
+  else if(draft)fillForm(draft);
   let att=p&&p.media?p.media.map(m=>({...m,url:m.src,name:m.src.split("/").pop()})):[];
   const media=()=>att.map(a=>({src:a.url,type:a.type}));
-  const upd=()=>{const d=readForm();$("#pv").innerHTML=d.title||d.body||att.length?entry({...toPost(d,""),title:d.title||"Untitled",date:d.date||today(),media:media()},true):"<p style='color:var(--mut)'>Start writing to see the post here.</p>";if(!editing)store.set(DRAFT,JSON.stringify(d))};
+  const upd=()=>{const d=readForm();$("#pv").innerHTML=d.title||d.body||att.length?entry({...toPost(d,""),title:d.title||"Untitled",date:d.date||today(),time:d.time||nowT(),media:media()},true):"<p style='color:var(--mut)'>Start writing to see the post here.</p>";if(!editing)store.set(DRAFT,JSON.stringify({...d,cd:custom.date,ct:custom.time}))};
+  $("#f-date").addEventListener("input",e=>{custom.date=!!e.target.value});
+  $("#f-time").addEventListener("input",e=>{custom.time=!!e.target.value.trim()});
   const drawAtt=()=>{$("#att").innerHTML=att.map((a,i)=>`<figure>${a.type==="video"?`<video src="${esc(a.url)}" muted playsinline preload="metadata"></video>`:`<img src="${esc(a.url)}" alt="">`}<div class="ab"><button type="button" data-up="${i}" aria-label="Move earlier"${i?"":" disabled"}>↑</button><button type="button" data-rm="${i}">Remove</button></div></figure>`).join("");upd()};
   $("#att").addEventListener("click",e=>{const u=e.target.dataset.up,r=e.target.dataset.rm;
     if(u!=null){const i=+u;[att[i-1],att[i]]=[att[i],att[i-1]];drawAtt()}
@@ -355,6 +361,7 @@ function openEditor(id,draft){
   $("#ed").addEventListener("input",e=>{if(e.target.id!=="f-media")upd()});drawAtt();
   $("#ed").addEventListener("submit",async e=>{
     e.preventDefault();if(busy)return;const d=readForm();
+    if(!editing){if(!custom.time)d.time=nowT();if(!custom.date||!d.date)d.date=today()}
     if(!d.title.trim()||!d.date||!(d.body.trim()||att.length)){$("#emsg").textContent="A title, a date, and some text or a photo or video are needed.";return}
     const ed=editing,np=toPost(d,ed||slug(d.title));
     busy=true;$("#pub").disabled=true;const say=t=>{$("#emsg").textContent=t};say("Preparing…");
