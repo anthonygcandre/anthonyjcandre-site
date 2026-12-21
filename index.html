@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>anthonyjcandre.online</title>
-<meta name="claude:search" content="A plain, orderly personal blog and collection with three tabs at the top, Home, Posts and Profile. Home opens on an automatic slideshow of classical paintings, an etching, a sculpture and a film still, each cropped to the same frame under a soft translucent wash with a caption bar, which also has arrows; Posts lists dated journal entries with search, a monthly archive and tags, photos, GIFs and videos, and a private writer mode lets the owner sign in and write, edit and delete posts with attachments and a live preview. It looks like a classic early-2000s default online journal: small Verdana text, blue links, thin grey rules and squared-off tabs.">
+<meta name="claude:search" content="A plain, orderly personal blog and collection with three small analog clocks for New York, Florence and Athens in the header, and three tabs at the top, Home, Posts and Profile. Home opens on an automatic slideshow of classical paintings, an etching, a sculpture and a film still, each cropped to the same frame under a soft translucent wash with a caption bar, which also has arrows; Posts lists dated journal entries with search, a monthly archive and tags, photos, GIFs and videos, and a private writer mode lets the owner sign in and write, edit and delete posts with attachments and a live preview. It looks like a classic early-2000s default online journal: small Verdana text, blue links, thin grey rules and squared-off tabs.">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#16181b);--ink:light-dark(#000,#e4e4e4);--mut:light-dark(#555,#a2a2a2);--ln:light-dark(#0000cc,#8fb2ff);--vis:light-dark(#551a8b,#c39bf0);--rule:light-dark(#bbb,#3a3d42);--box:light-dark(#eeeeff,#22262e);--tab:light-dark(#f2f2f2,#1f2226);--stage:light-dark(#f4f4f4,#0f1012)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -20,6 +20,12 @@ a{color:var(--ln)}a:visited{color:var(--vis)}a:focus-visible,button:focus-visibl
 header{padding:6px 0 12px}
 header h1{font-size:22px;margin:0 0 2px;font-weight:bold}
 header p{margin:0;color:var(--mut)}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px 24px;flex-wrap:wrap}
+.clocks{display:flex;gap:14px}
+.clock{margin:0;text-align:center;font-size:12px;color:var(--mut)}
+.clock svg{display:block;width:64px;height:64px;color:var(--ink)}
+.clock .sec{stroke:#c00}
+.clock figcaption{margin-top:3px;line-height:1.2}.clock b{display:block;font-weight:normal;color:var(--ink);font-variant-numeric:tabular-nums}
 .tabs{display:flex;border-bottom:1px solid var(--rule);margin-bottom:20px}
 .tabs a{display:block;min-width:110px;text-align:center;padding:10px 18px;border:1px solid var(--rule);border-bottom:0;margin-right:-1px;background:var(--tab);color:var(--ink);text-decoration:none;font-size:13px}
 .tabs a[aria-current]{background:var(--bg);font-weight:bold;position:relative;top:1px;padding-bottom:11px}
@@ -27,8 +33,11 @@ header p{margin:0;color:var(--mut)}
 </style>
 <div class="wrap">
 <header>
-  <h1>anthonyjcandre.online</h1>
-  <p>Personal collection of Anthony J.C. Andre'</p>
+  <div>
+    <h1>anthonyjcandre.online</h1>
+    <p>Personal collection of Anthony J.C. Andre'</p>
+  </div>
+  <div class="clocks" id="clocks" aria-label="Local times"></div>
 </header>
 <nav class="tabs" aria-label="Sections">
   <a href="#home" data-v="home">Home</a>
@@ -145,6 +154,25 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"
 const pd=d=>{const[y,m,dd]=d.split("-").map(Number);return new Date(y,m-1,dd)};
 const dayFmt=d=>pd(d).toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric"});
 const tagLinks=t=>t.map(x=>`<a href="#tag-${esc(x)}">${esc(x)}</a>`).join(", ");
+
+// three analog clocks: hour, minute and second hands, each in its city's own time zone
+{
+  const cities=[["New York","America/New_York"],["Florence","Europe/Rome"],["Athens","Europe/Athens"]];
+  const ticks=Array.from({length:12},(_,i)=>`<line x1="50" y1="${i%3?8:6}" x2="50" y2="${i%3?13:16}" stroke="currentColor" stroke-width="${i%3?2:3}" transform="rotate(${i*30} 50 50)"/>`).join("");
+  const box=document.getElementById("clocks");
+  box.innerHTML=cities.map(([n])=>`<figure class="clock"><svg viewBox="0 0 100 100" role="img" aria-label="${n} time"><circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="2.5"/>${ticks}<line class="hr" x1="50" y1="54" x2="50" y2="27" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><line class="mn" x1="50" y1="56" x2="50" y2="15" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><line class="sec" x1="50" y1="60" x2="50" y2="12" stroke-width="1.6" stroke-linecap="round"/><circle cx="50" cy="50" r="3" fill="currentColor"/></svg><figcaption>${n}<b></b></figcaption></figure>`).join("");
+  const fmts=cities.map(([,z])=>new Intl.DateTimeFormat("en-US",{timeZone:z,hour:"numeric",minute:"2-digit",second:"2-digit",hourCycle:"h23"}));
+  const figs=[...box.children];
+  const tick=()=>{const now=new Date();figs.forEach((f,i)=>{
+    const o={};fmts[i].formatToParts(now).forEach(p=>o[p.type]=+p.value);
+    const h=o.hour%24,m=o.minute,sc=o.second;
+    f.querySelector(".hr").setAttribute("transform",`rotate(${(h%12)*30+m*.5} 50 50)`);
+    f.querySelector(".mn").setAttribute("transform",`rotate(${m*6+sc*.1} 50 50)`);
+    f.querySelector(".sec").setAttribute("transform",`rotate(${sc*6} 50 50)`);
+    f.querySelector("b").textContent=`${h%12||12}:${String(m).padStart(2,"0")} ${h<12?"am":"pm"}`;
+  })};
+  tick();setInterval(tick,1000);
+}
 
 // slideshow
 track.innerHTML=slides.map((s,i)=>`<figure class="slide"><img src="${s}" style="object-position:50% ${i===4?"62%":"50%"}" alt="Image ${i+1} of ${slides.length}" ${i?'loading="lazy"':''}></figure>`).join("");
