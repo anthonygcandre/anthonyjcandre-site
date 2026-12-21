@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>anthonyjcandre.online</title>
-<meta name="claude:search" content="A plain, orderly personal blog and collection with two tabs at the top, Home and Posts. Home opens on an automatic slideshow of classical paintings, an etching, a sculpture and a film still, each cropped to the same frame under a soft translucent wash with a caption bar, which also has arrows; Posts lists dated journal entries with tags, photos, GIFs and videos, and a private writer mode lets the owner sign in and write, edit and delete posts with attachments and a live preview. It looks like a classic early-2000s default online journal: small Verdana text, blue links, thin grey rules and squared-off tabs.">
+<meta name="claude:search" content="A plain, orderly personal blog and collection with three tabs at the top, Home, Posts and Profile. Home opens on an automatic slideshow of classical paintings, an etching, a sculpture and a film still, each cropped to the same frame under a soft translucent wash with a caption bar, which also has arrows; Posts lists dated journal entries with search, a monthly archive and tags, photos, GIFs and videos, and a private writer mode lets the owner sign in and write, edit and delete posts with attachments and a live preview. It looks like a classic early-2000s default online journal: small Verdana text, blue links, thin grey rules and squared-off tabs.">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#16181b);--ink:light-dark(#000,#e4e4e4);--mut:light-dark(#555,#a2a2a2);--ln:light-dark(#0000cc,#8fb2ff);--vis:light-dark(#551a8b,#c39bf0);--rule:light-dark(#bbb,#3a3d42);--box:light-dark(#eeeeff,#22262e);--tab:light-dark(#f2f2f2,#1f2226);--stage:light-dark(#f4f4f4,#0f1012)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -33,6 +33,7 @@ header p{margin:0;color:var(--mut)}
 <nav class="tabs" aria-label="Sections">
   <a href="#home" data-v="home">Home</a>
   <a href="#posts" data-v="posts">Posts</a>
+  <a href="#profile" data-v="profile">Profile</a>
 </nav>
 
 <style>
@@ -100,6 +101,22 @@ form.ed .acts{grid-column:2;display:flex;gap:6px;flex-wrap:wrap}
 @media(max-width:600px){form.ed{grid-template-columns:minmax(0,1fr)}form.ed label{padding-top:0}form.ed .hint,form.ed .acts{grid-column:1}}
 .msg{font-size:13px;margin:8px 0 0}.msg:empty{display:none}
 .prevh{font-size:13px;color:var(--mut);margin:22px 0 4px;font-weight:bold}
+.tools{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.tools input{font:16px Verdana,Geneva,sans-serif;min-height:40px;padding:6px 10px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);width:min(100%,260px)}
+.arch{font-size:13px;color:var(--mut)}.arch a[aria-current]{font-weight:bold;color:var(--ink)}
+.media img{cursor:zoom-in}
+#lb{position:fixed;inset:0;z-index:50;background:rgb(0 0 0/.9);display:grid;grid-template-columns:56px minmax(0,1fr) 56px;grid-template-rows:56px minmax(0,1fr) 40px;align-items:center;justify-items:center}
+#lb[hidden]{display:none}
+#lb img{grid-column:2;grid-row:2;max-width:100%;max-height:100%;object-fit:contain;cursor:zoom-out}
+#lb button{font:20px Verdana,sans-serif;width:48px;height:48px;border:1px solid #666;background:#111;color:#fff;cursor:pointer}
+#lb .x{grid-column:3;grid-row:1}#lb .pv{grid-column:1;grid-row:2}#lb .nx{grid-column:3;grid-row:2}
+#lb .ct{grid-column:2;grid-row:3;color:#ccc;font-size:13px}
+.prof{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:start;border:1px solid var(--rule);padding:14px}
+.prof .av{width:150px;max-width:35vw;aspect-ratio:1;object-fit:cover;border:1px solid var(--rule);display:block;cursor:zoom-in}
+.prof .noav{width:150px;max-width:35vw;aspect-ratio:1;border:1px dashed var(--rule);display:grid;place-items:center;color:var(--mut);font-size:12px}
+.prof table{border-collapse:collapse;font-size:13px;width:100%}.prof th{text-align:start;padding:4px 12px 4px 0;vertical-align:top;white-space:nowrap;width:1%}.prof td{padding:4px 0}
+.bio{border:1px solid var(--rule);border-top:0;padding:12px 14px}.bio h3{font-size:13px;margin:0 0 8px}.bio p{margin:0 0 10px}
+@media(max-width:520px){.prof{grid-template-columns:minmax(0,1fr)}}
 .media{margin:0 0 10px}.media img,.media video{display:block;max-width:100%;max-height:80vh;margin:0 0 10px;background:var(--stage)}
 .att{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-top:8px}.att:empty{display:none}
 .att figure{margin:0;border:1px solid var(--rule);padding:4px;font-size:12px}
@@ -179,23 +196,43 @@ async function req(c,path,method="GET",body){
 const ghLoad=async c=>{const j=await req(c,`contents/${FILE}?ref=${encodeURIComponent(c.branch)}`);return{sha:j.sha,list:JSON.parse(b64d(j.content))}};
 const mediaOf=l=>l.flatMap(p=>(p.media||[]).map(m=>m.src));
 // one commit holding any new media files plus the updated posts.json; media no post uses any more is removed
-async function commit(change,msg,files=[],step=()=>{}){
-  const blobs=[];
-  for(const[i,f]of files.entries()){step(`Uploading ${files.length>1?`file ${i+1} of ${files.length}`:"file"}…`);const b=await req(cfg,"git/blobs","POST",{content:f.b64,encoding:"base64"});blobs.push({path:f.path,mode:"100644",type:"blob",sha:b.sha})}
-  step("Publishing…");
+async function upBlobs(files,step){
+  const out=[];
+  for(const[i,f]of files.entries()){step(`Uploading ${files.length>1?`file ${i+1} of ${files.length}`:"file"}…`);const b=await req(cfg,"git/blobs","POST",{content:f.b64,encoding:"base64"});out.push({path:f.path,mode:"100644",type:"blob",sha:b.sha})}
+  step("Publishing…");return out;
+}
+const jsonBlob=async(path,obj)=>({path,mode:"100644",type:"blob",sha:(await req(cfg,"git/blobs","POST",{content:b64e(typeof obj==="string"?obj:JSON.stringify(obj,null,1)+"\n"),encoding:"base64"})).sha});
+const del=p=>({path:p,mode:"100644",type:"blob",sha:null});
+// one commit on the branch; build(head) returns the tree entries to change
+async function gitCommit(msg,build){
   const br=encodeURIComponent(cfg.branch);
   for(let t=0;;t++){
     const head=(await req(cfg,`git/ref/heads/${br}`)).object.sha,base=(await req(cfg,`git/commits/${head}`)).tree.sha;
-    const list=JSON.parse(b64d((await req(cfg,`contents/${FILE}?ref=${head}`)).content)),next=sortP(change(list));
-    const used=new Set(mediaOf(next)),gone=[...new Set(mediaOf(list))].filter(s=>!used.has(s)&&s.startsWith("media/"));
-    const pj=await req(cfg,"git/blobs","POST",{content:b64e(ser(next)),encoding:"base64"});
-    const tree=await req(cfg,"git/trees","POST",{base_tree:base,tree:[...blobs,{path:FILE,mode:"100644",type:"blob",sha:pj.sha},...gone.map(p=>({path:p,mode:"100644",type:"blob",sha:null}))]});
+    const tree=await req(cfg,"git/trees","POST",{base_tree:base,tree:await build(head)});
     const nc=await req(cfg,"git/commits","POST",{message:msg,tree:tree.sha,parents:[head]});
-    try{await req(cfg,`git/refs/heads/${br}`,"PATCH",{sha:nc.sha,force:false});return next}
+    try{await req(cfg,`git/refs/heads/${br}`,"PATCH",{sha:nc.sha,force:false});return}
     catch(e){if(e.message!=="conflict")throw e;if(t>1)throw new Error("The site changed while saving. Try again.")}
   }
 }
-const MAXV=50e6,MAXI=25e6;
+async function commit(change,msg,files=[],step=()=>{}){
+  const blobs=await upBlobs(files,step);let next;
+  await gitCommit(msg,async head=>{
+    const list=JSON.parse(b64d((await req(cfg,`contents/${FILE}?ref=${head}`)).content));next=sortP(change(list));
+    const used=new Set(mediaOf(next)),gone=[...new Set(mediaOf(list))].filter(s=>!used.has(s)&&s.startsWith("media/"));
+    return[...blobs,await jsonBlob(FILE,ser(next)),...gone.map(del)];
+  });
+  return next;
+}
+const PFILE="profile.json";let profile={};
+async function saveProfile(np,files,step){
+  const blobs=await upBlobs(files,step);
+  await gitCommit("Update profile",async head=>{
+    let old={};try{old=JSON.parse(b64d((await req(cfg,`contents/${PFILE}?ref=${head}`)).content))}catch(e){}
+    return[...blobs,await jsonBlob(PFILE,np),...(old.photo&&old.photo!==np.photo&&old.photo.startsWith("media/")?[del(old.photo)]:[])];
+  });
+  profile=np;
+}
+const MAXV=50e6,MAXI=25e6,fresh={},src=x=>fresh[x]||x;
 async function prep(a){
   let f=a.file,ext=(f.name.split(".").pop()||"").toLowerCase();
   if(a.type==="image"&&!/gif|svg/.test(f.type)){
@@ -220,6 +257,10 @@ async function load(){
     loadErr=owner?e.message:"Posts couldn't be loaded. Try refreshing.";
     if(owner)try{const r=await fetch(FILE,{cache:"no-cache"});posts=sortP(await r.json())}catch(e2){}
   }
+  try{
+    if(owner){const j=await req(cfg,`contents/${PFILE}?ref=${encodeURIComponent(cfg.branch)}`);profile=JSON.parse(b64d(j.content))}
+    else throw 0;
+  }catch(e){try{const r=await fetch(PFILE,{cache:"no-cache"});profile=r.ok?await r.json():{}}catch(e2){profile={}}}
   loaded=true;
 }
 
@@ -228,7 +269,7 @@ function entry(p,full){
   <span class="time">${esc(p.time)}</span>
   <h2><a href="#post-${esc(p.id)}">${esc(p.title)}</a></h2>
   <div class="body">${p.body.map(x=>`<p>${esc(x).replace(/\n/g,"<br>")}</p>`).join("")}</div>
-  ${p.media&&p.media.length?`<div class="media">${p.media.map(m=>m.type==="video"?`<video src="${esc(m.src)}" controls playsinline preload="metadata"></video>`:`<img src="${esc(m.src)}" alt="" loading="lazy">`).join("")}</div>`:""}
+  ${p.media&&p.media.length?`<div class="media">${p.media.map(m=>m.type==="video"?`<video src="${esc(src(m.src))}" controls playsinline preload="metadata"></video>`:`<img src="${esc(src(m.src))}" alt="" loading="lazy">`).join("")}</div>`:""}
   <div class="meta">${p.mood?`<b>Current mood:</b> ${esc(p.mood)}<br>`:""}${p.music?`<b>Current music:</b> ${esc(p.music)}<br>`:""}<b>Tags:</b> ${p.tags.length?tagLinks(p.tags):"none"}</div>
   ${full?"":`<div class="foot">(<a href="#post-${esc(p.id)}">Link</a>)</div>`}
   ${owner&&p.id?`<div class="own">${p.sample?"Sample post · ":""}<button data-edit="${esc(p.id)}">Edit</button> · <button data-del="${esc(p.id)}">Delete</button></div>`:""}
@@ -322,7 +363,7 @@ function openEditor(id,draft){
         if(!a.file){m.push({src:a.src,type:a.type});continue}
         say(`Preparing ${a.name}…`);const{ext,b64}=await prep(a);
         const path=`media/${np.date}-${np.id}-${Math.random().toString(36).slice(2,7)}.${ext}`;
-        files.push({path,b64});m.push({src:path,type:a.type});
+        files.push({path,b64});m.push({src:path,type:a.type});fresh[path]=a.url;
       }
       if(m.length)np.media=m;
       posts=await commit(l=>ed?l.map(x=>x.id===ed?np:x):[np,...l.filter(x=>x.id!==np.id)],(ed?"Edit post: ":"New post: ")+np.title,files,say);
@@ -334,6 +375,7 @@ function openEditor(id,draft){
   if(!p)$("#f-title").focus();
 }
 main.addEventListener("click",async e=>{
+  if(e.target.id==="clrq"){e.preventDefault();q="";render();return}
   const ed=e.target.dataset.edit,dl=e.target.dataset.del;
   if(ed)location.hash="edit-"+ed;
   if(dl&&!busy){
@@ -344,16 +386,86 @@ main.addEventListener("click",async e=>{
     busy=false;if(location.hash==="#post-"+dl)location.hash="posts";else render();
   }
 });
+// enlarge photos
+const lb=document.createElement("div");lb.id="lb";lb.hidden=true;lb.setAttribute("role","dialog");lb.setAttribute("aria-label","Photo viewer");
+lb.innerHTML=`<button class="x" aria-label="Close">×</button><button class="pv" aria-label="Previous photo">‹</button><img alt=""><button class="nx" aria-label="Next photo">›</button><div class="ct"></div>`;
+document.body.append(lb);
+let lbSet=[],lbI=0,lbFrom=null;
+const lbShow=i=>{lbI=(i+lbSet.length)%lbSet.length;lb.querySelector("img").src=lbSet[lbI];lb.querySelector(".ct").textContent=lbSet.length>1?`${lbI+1} of ${lbSet.length}`:"";lb.querySelector(".pv").hidden=lb.querySelector(".nx").hidden=lbSet.length<2};
+const lbOpen=(set,i,from)=>{lbSet=set;lbFrom=from;lb.hidden=false;lbShow(i);document.body.style.overflow="hidden";lb.querySelector(".x").focus()};
+const lbClose=()=>{lb.hidden=true;document.body.style.overflow="";lbFrom?.focus?.()};
+lb.addEventListener("click",e=>{const c=e.target.className;if(c==="x"||e.target===lb||e.target.tagName==="IMG")lbClose();else if(c==="pv")lbShow(lbI-1);else if(c==="nx")lbShow(lbI+1)});
+addEventListener("keydown",e=>{if(lb.hidden)return;if(e.key==="Escape")lbClose();if(e.key==="ArrowLeft"){e.preventDefault();e.stopImmediatePropagation();lbShow(lbI-1)}if(e.key==="ArrowRight"){e.preventDefault();e.stopImmediatePropagation();lbShow(lbI+1)}},true);
+main.addEventListener("click",e=>{
+  const im=e.target.closest(".media img");
+  if(im){const all=[...im.parentNode.querySelectorAll("img")];lbOpen(all.map(x=>x.getAttribute("src")),all.indexOf(im),im);return}
+  if(e.target.classList.contains("av"))lbOpen([e.target.getAttribute("src")],0,e.target);
+});
+
+// search and archive
+let q="";
+const monthKey=d=>d.slice(0,7),monthName=k=>pd(k+"-01").toLocaleDateString("en-US",{month:"long",year:"numeric"});
+const matches=(p,t)=>[p.title,...p.body,...p.tags,p.mood,p.music].join(" \n ").toLowerCase().includes(t);
+
+// profile
+const linkRows=l=>(l||[]).map(x=>`<a href="${esc(x.url)}" rel="noopener">${esc(x.label||x.url.replace(/^https?:\/\//,""))}</a>`).join("<br>");
+function profileView(){
+  if(!loaded)return "<p>Loading…</p>";
+  const p=profile||{},n=posts.length,first=n?posts[n-1].date:"";
+  const rows=[["Name",esc(p.name||"Anthony J.C. Andre'")],p.location?["Location",esc(p.location)]:null,p.links&&p.links.length?["Links",linkRows(p.links)]:null,["Posts",n?`<a href="#posts">${n}</a>${first?` since ${pd(first).toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"})}`:""}`:"none yet"]].filter(Boolean);
+  return `${owner?`<div class="bar" style="margin-bottom:14px"><a class="btn main" href="#profile-edit">Edit profile</a></div>`:""}
+  <div class="prof">${p.photo?`<img class="av" src="${esc(src(p.photo))}" alt="Profile picture">`:`<div class="noav">${owner?"Add a photo with Edit profile":"No picture"}</div>`}
+  <table>${rows.map(([k,v])=>`<tr><th>${k}:</th><td>${v}</td></tr>`).join("")}</table></div>
+  <div class="bio"><h3>Bio</h3>${p.bio&&p.bio.length?p.bio.map(x=>`<p>${esc(x).replace(/\n/g,"<br>")}</p>`).join(""):`<p style="color:var(--mut)">${owner?"No bio yet. Click Edit profile to write one.":"No bio yet."}</p>`}</div>`;
+}
+function profileEditor(){
+  const p=profile||{};
+  main.innerHTML=`<p style="font-size:13px"><a href="#profile">« Profile</a></p><h2 style="font-size:16px;margin:0 0 10px">Edit profile</h2>
+  <form class="ed" id="pf" novalidate>
+    <label for="p-name">Name</label><input id="p-name" autocomplete="off" value="${esc(p.name||"Anthony J.C. Andre'")}">
+    <label for="p-photo">Picture</label><div><input id="p-photo" type="file" accept="image/*"><div id="pph" class="att"></div></div>
+    <label for="p-loc">Location</label><input id="p-loc" placeholder="optional" autocomplete="off" value="${esc(p.location||"")}">
+    <label for="p-links">Links</label><textarea id="p-links" style="min-height:90px" placeholder="optional, one per line: X | https://x.com/yourname">${esc((p.links||[]).map(l=>`${l.label} | ${l.url}`).join("\n"))}</textarea>
+    <label for="p-bio">Bio</label><textarea id="p-bio">${esc((p.bio||[]).join("\n\n"))}</textarea>
+    <div class="hint">Leave a blank line between paragraphs.</div>
+    <div class="acts"><button class="btn main" type="submit" id="psave">Save profile</button><a class="btn" href="#profile">Cancel</a></div>
+  </form><div class="msg" id="emsg" role="status"></div>`;
+  let ph=p.photo?{src:p.photo,url:p.photo}:null;
+  const draw=()=>{$("#pph").innerHTML=ph?`<figure><img src="${esc(ph.url)}" alt=""><div class="ab"><span></span><button type="button" id="prm">Remove</button></div></figure>`:""};draw();
+  $("#pph").addEventListener("click",e=>{if(e.target.id==="prm"){if(ph?.file)URL.revokeObjectURL(ph.url);ph=null;draw()}});
+  $("#p-photo").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";if(!f)return;if(f.size>MAXI){$("#emsg").textContent="That picture is too large (limit 25 MB).";return}if(ph?.file)URL.revokeObjectURL(ph.url);ph={file:f,url:URL.createObjectURL(f),type:"image",name:f.name};draw()});
+  $("#pf").addEventListener("submit",async e=>{
+    e.preventDefault();if(busy)return;busy=true;$("#psave").disabled=true;const say=t=>{$("#emsg").textContent=t};say("Preparing…");
+    try{
+      const links=$("#p-links").value.split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.split("|");let url=(m.length>1?m.slice(1).join("|"):m[0]).trim();const label=m.length>1?m[0].trim():"";if(!/^https?:\/\//i.test(url))url="https://"+url;return{label,url}});
+      const np={name:$("#p-name").value.trim(),location:$("#p-loc").value.trim(),links,bio:$("#p-bio").value.replace(/\r/g,"").split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean)};
+      const files=[];
+      if(ph?.file){const{ext,b64}=await prep(ph);np.photo=`media/profile-${Math.random().toString(36).slice(2,7)}.${ext}`;files.push({path:np.photo,b64});fresh[np.photo]=ph.url}
+      else if(ph)np.photo=ph.src;
+      await saveProfile(np,files,say);
+      flash="Profile saved. It will be live in about a minute.";busy=false;location.hash="profile";
+    }catch(err){say("Not saved: "+err.message);$("#psave").disabled=false;busy=false}
+  });
+}
+
 function renderBar(){
   const s=posts.some(p=>p.sample);
   const h=location.hash.slice(1),at=h.startsWith("tag-")?h.slice(4):"",all=[...new Set(posts.flatMap(p=>p.tags))].sort();
   const chips=all.length?`<span class="chips" aria-label="Filter by tag"><a class="chip" href="#posts"${at?"":' aria-current="true"'}>all</a>${all.map(t=>`<a class="chip" href="#tag-${esc(t)}"${t===at?' aria-current="true"':""}>${esc(t)}</a>`).join("")}</span>`:"";
-  $("#bar").innerHTML=owner?`<a class="btn main" href="#write">+ New post</a><span style="font-size:13px;color:var(--mut)">Writer · <button id="leave" style="font:inherit;background:none;border:0;color:var(--ln);text-decoration:underline;cursor:pointer;padding:6px 0">sign out on this device</button></span>${chips?`<div class="tagrow">${chips}</div>`:""}`
-    :`<div class="tagrow">${s?`<p class="sample" style="margin:0">The entries below are sample posts.</p>`:""}${chips}</div>`;
-  if(!s&&!chips&&!owner)$("#bar").innerHTML="";
+  const am=h.startsWith("month-")?h.slice(6):"",mc={};posts.forEach(p=>{const k=monthKey(p.date);mc[k]=(mc[k]||0)+1});
+  const arch=Object.keys(mc).length?`<span class="arch">Archive: ${Object.keys(mc).sort().reverse().map(k=>`<a href="#month-${k}"${k===am?' aria-current="true"':""}>${monthName(k)}</a> (${mc[k]})`).join(" · ")}</span>`:"";
+  const tools=posts.length?`<div class="tools"><input id="q" type="search" placeholder="Search posts" aria-label="Search posts" autocomplete="off" value="${esc(q)}">${arch}</div>`:"";
+  $("#bar").innerHTML=(owner?`<a class="btn main" href="#write">+ New post</a><span style="font-size:13px;color:var(--mut)">Writer · <button id="leave" style="font:inherit;background:none;border:0;color:var(--ln);text-decoration:underline;cursor:pointer;padding:6px 0">sign out on this device</button></span>`:"")
+    +(s||chips?`<div class="tagrow">${s?`<p class="sample" style="margin:0">The entries below are sample posts.</p>`:""}${chips}</div>`:"")+tools;
   $("#bar").hidden=!$("#bar").innerHTML;
   $("#pend").innerHTML=(loadErr&&owner?`<div class="pend">${esc(loadErr)}</div>`:"")+(flash?`<div class="pend">${esc(flash)}</div>`:"");flash="";
 }
+$("#bar").addEventListener("input",e=>{
+  if(e.target.id!=="q")return;q=e.target.value;
+  const h=location.hash.slice(1);
+  if(/^(post-|write|edit-|page-)/.test(h)){history.replaceState(null,"","#posts");render();const i=$("#q");i.focus();i.setSelectionRange(q.length,q.length)}
+  else main.innerHTML=renderPosts(h);
+});
 $("#bar").addEventListener("click",async e=>{if(e.target.id==="leave"){owner=false;cfg=null;store.set(CFG,null);await load();location.hash="posts";render()}});
 function renderPosts(h){
   if(!loaded)return "<p>Loading…</p>";
@@ -364,33 +476,42 @@ function renderPosts(h){
     const nw=posts[i-1],old=posts[i+1];document.title=p.title+" – anthonyjcandre.online";
     return `<p style="font-size:13px"><a href="#posts">« All posts</a></p><div class="day">${dayFmt(p.date)}</div>${entry(p,true)}<div class="pager"><span>${old?`« <a href="#post-${esc(old.id)}">${esc(old.title)}</a>`:""}</span><span>${nw?`<a href="#post-${esc(nw.id)}">${esc(nw.title)}</a> »`:""}</span></div>`;
   }
+  const t=q.trim().toLowerCase(),sf=l=>t?l.filter(p=>matches(p,t)):l,sn=l=>t?` matching <b>“${esc(q.trim())}”</b>`:"";
   if(h.startsWith("tag-")){
-    const t=h.slice(4),l=posts.filter(p=>p.tags.includes(t));
-    return `<p>Entries tagged <b>${esc(t)}</b> (${l.length}) · <a href="#posts">all posts</a></p>${entries(l)}`;
+    const g=h.slice(4),l=sf(posts.filter(p=>p.tags.includes(g)));
+    return `<p>Entries tagged <b>${esc(g)}</b>${sn()} (${l.length}) · <a href="#posts">all posts</a></p>${entries(l)}`;
   }
+  if(h.startsWith("month-")){
+    const k=h.slice(6),l=sf(posts.filter(p=>monthKey(p.date)===k));
+    return `<p>Entries from <b>${esc(monthName(k))}</b>${sn()} (${l.length}) · <a href="#posts">all posts</a></p>${entries(l)}`;
+  }
+  if(t){const l=sf(posts);return `<p>${l.length} entr${l.length===1?"y":"ies"}${sn()} · <a href="#posts" id="clrq">clear search</a></p>${l.length?entries(l):""}`}
   const pg=Math.max(1,parseInt((h.match(/^page-(\d+)$/)||[])[1]||1)),pages=Math.ceil(posts.length/PER);
   let html=entries(posts.slice((pg-1)*PER,pg*PER));
   if(pages>1)html+=`<div class="pager"><span>${pg<pages?`« <a href="#page-${pg+1}">Older entries</a>`:""}</span><span>${pg>1?`<a href="#${pg>2?"page-"+(pg-1):"posts"}">Newer entries</a> »`:""}</span></div>`;
   return html;
 }
 function render(draft){
-  const h=location.hash.slice(1),home=!h||h==="home";
+  const h=location.hash.slice(1),home=!h||h==="home",prof=h==="profile"||h==="profile-edit";
   document.title="anthonyjcandre.online";editing=null;
+  if(!lb.hidden)lbClose();
   $("#home").hidden=!home;$("#posts").hidden=home;
-  if(!home){
+  if(prof){$("#bar").hidden=true;$("#bar").innerHTML="";$("#pend").innerHTML=flash?`<div class="pend">${esc(flash)}</div>`:"";flash="";
+    if(owner&&h==="profile-edit"&&loaded)profileEditor();else main.innerHTML=profileView();document.title="Profile – anthonyjcandre.online"}
+  else if(!home){
     if(h==="write"&&!owner){$("#bar").hidden=true;$("#pend").innerHTML="";connectForm()}
     else{renderBar();
       if(owner&&h==="write")openEditor(null,draft);
       else if(owner&&h.startsWith("edit-"))openEditor(h.slice(5),draft);
       else main.innerHTML=renderPosts(h);}
   }
-  document.querySelectorAll(".tabs a").forEach(a=>a.dataset.v===(home?"home":"posts")?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
+  document.querySelectorAll(".tabs a").forEach(a=>a.dataset.v===(home?"home":prof?"profile":"posts")?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
   if(home)mark();
 }
 addEventListener("hashchange",()=>{render();scrollTo(0,0)});
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({draft:$("#ed")?readForm():null}));
-const boot=d=>{render(d?.draft||undefined);load().then(()=>{if(!$("#ed")&&!$("#cn"))render()})};
+const boot=d=>{render(d?.draft||undefined);load().then(()=>{if(!$("#ed")&&!$("#cn")&&!$("#pf"))render()})};
 hot?.ready?hot.ready(boot):boot();
 addEventListener("claude:export",e=>e.detail.setRows("#main",posts.map(p=>({Title:p.title,Date:p.date,Tags:p.tags.join(", "),Entry:p.body.join("\n\n")}))));
 }
