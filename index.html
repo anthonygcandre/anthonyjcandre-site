@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>anthonyjcandre.online</title>
-<meta name="claude:search" content="A plain, orderly personal blog and collection with three small analog clocks for New York, Florence and Athens in the header, and three tabs at the top, Home, Posts and Profile. Home opens on an automatic slideshow of classical paintings, an etching, a sculpture and a film still, each cropped to the same frame under a soft translucent wash with a caption bar, which also has arrows; Posts lists dated journal entries with search, a monthly archive and tags, photos, GIFs and videos, and a private writer mode lets the owner sign in and write, edit and delete posts with attachments and a live preview. It looks like a classic early-2000s default online journal: small Verdana text, blue links, thin grey rules and squared-off tabs.">
+<meta name="claude:search" content="A plain, orderly personal blog and collection with today's date in New York and three small analog clocks for New York, Florence and Athens in the header, and three tabs at the top, Home, Posts and Profile. Home opens on an automatic slideshow of classical paintings, an etching, a sculpture and a film still, each cropped to the same frame under a soft translucent wash with a caption bar, which also has arrows; Posts lists dated journal entries with search, a monthly archive and tags, photos, GIFs and videos, and a private writer mode lets the owner sign in and write, edit and delete posts with attachments and a live preview. It looks like a classic early-2000s default online journal: small Verdana text, blue links, thin grey rules and squared-off tabs.">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#16181b);--ink:light-dark(#000,#e4e4e4);--mut:light-dark(#555,#a2a2a2);--ln:light-dark(#0000cc,#8fb2ff);--vis:light-dark(#551a8b,#c39bf0);--rule:light-dark(#bbb,#3a3d42);--box:light-dark(#eeeeff,#22262e);--tab:light-dark(#f2f2f2,#1f2226);--stage:light-dark(#f4f4f4,#0f1012)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -22,6 +22,8 @@ header h1{font-size:22px;margin:0 0 2px;font-weight:bold}
 header p{margin:0;color:var(--mut)}
 header{display:flex;justify-content:space-between;align-items:center;gap:12px 24px;flex-wrap:wrap}
 .clocks{display:flex;gap:14px}
+.today{font-size:15px;color:var(--ink);text-align:center;flex:1 1 auto}
+@media(max-width:760px){.today{flex-basis:100%;text-align:start;order:2}.clocks{order:3}}
 .clock{margin:0;text-align:center;font-size:12px;color:var(--mut)}
 .clock svg{display:block;width:64px;height:64px;color:var(--ink)}
 .clock .sec{stroke:#c00}
@@ -37,6 +39,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px 24
     <h1>anthonyjcandre.online</h1>
     <p>Personal collection of Anthony J.C. Andre'</p>
   </div>
+  <div class="today" id="today"></div>
   <div class="clocks" id="clocks" aria-label="Local times"></div>
 </header>
 <nav class="tabs" aria-label="Sections">
@@ -171,7 +174,12 @@ const tagLinks=t=>t.map(x=>`<a href="#tag-${esc(x)}">${esc(x)}</a>`).join(", ");
     f.querySelector(".sec").setAttribute("transform",`rotate(${sc*6} 50 50)`);
     f.querySelector("b").textContent=`${h%12||12}:${String(m).padStart(2,"0")} ${h<12?"am":"pm"}`;
   })};
-  tick();setInterval(tick,1000);
+  // today's date in New York (Eastern time), written out: December 21st, 2026
+  const df=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",year:"numeric",month:"long",day:"numeric"});
+  const th=d=>d+((d%100>10&&d%100<14)?"th":["th","st","nd","rd"][d%10]||"th");
+  const day=()=>{const o={};df.formatToParts(new Date()).forEach(p=>o[p.type]=p.value);document.getElementById("today").textContent=`${o.month} ${th(+o.day)}, ${o.year}`};
+  const all=()=>{tick();day()};
+  all();setInterval(all,1000);
 }
 
 // slideshow
