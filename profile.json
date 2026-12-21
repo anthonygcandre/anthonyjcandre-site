@@ -1,7 +1,14 @@
 {
  "name": "Anthony J.C. Andre'",
- "location": "",
- "links": [],
- "bio": [],
- "photo": "media/profile-5xjet.jpg"
+ "location": "Michigan, USA",
+ "links": [
+  {
+   "label": "",
+   "url": "https://x.com/anthonyjcandre"
+  }
+ ],
+ "bio": [
+  "Student at MSU | Blog discussing ongoing things in my life."
+ ],
+ "photo": "media/profile-dhdh0.jpg"
 }
